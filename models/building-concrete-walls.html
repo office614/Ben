@@ -1,0 +1,554 @@
+<title>Shed Concrete Walls</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=Montserrat:wght@300&display=swap">
+<style>
+/* Layout: control rail left, whole-building 3D model on the SDM floor plan right, sheet tabs (plan, ties, quantities, sources) below. */
+:root{
+  --bg:#eef0ee; --panel:#f8f9f7; --ink:#1d2421; --muted:#5d6762; --line:#cfd5d1;
+  --accent:#d0661f; --accent-ink:#ffffff; --warn:#b3261e; --ok:#2f7a4a;
+  --cw1:#c0562a; --cw2:#2c6e9b; --viewport:#dfe3e0;
+  --font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-head:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#151a18; --panel:#1d2321; --ink:#e3e8e5; --muted:#9aa5a0; --line:#323b37;
+  --accent:#f08a43; --accent-ink:#1a120c; --warn:#ff7b6e; --ok:#6fcf93;
+  --cw1:#f08a5d; --cw2:#6fb1e0; --viewport:#232a27; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#151a18; --panel:#1d2321; --ink:#e3e8e5; --muted:#9aa5a0; --line:#323b37;
+  --accent:#f08a43; --accent-ink:#1a120c; --warn:#ff7b6e; --ok:#6fcf93;
+  --cw1:#f08a5d; --cw2:#6fb1e0; --viewport:#232a27; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:14px;line-height:1.45;margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 40px}
+h1,h2,h3{font-family:var(--font-head);text-wrap:balance;margin:0}
+h1{font-size:1.55rem;font-weight:600;letter-spacing:.01em}
+h2{font-size:1.1rem;font-weight:600}
+h3{font-size:.78rem;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:600}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 24px;margin-bottom:14px;border-bottom:2px solid var(--ink);padding-bottom:10px}
+header.top p{margin:2px 0 0;color:var(--muted);max-width:76ch}
+.tb{display:grid;grid-template-columns:auto auto;gap:0 14px;font-family:var(--font-mono);font-size:12px;color:var(--muted)}
+.tb b{color:var(--ink);font-weight:500}
+.wrap{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.rail{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:14px;max-height:calc(100vh - 40px);overflow:auto;position:sticky;top:12px}
+@media (max-width:900px){.rail{position:static;max-height:none}}
+fieldset{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:8px;align-items:center}
+.row label{font-size:13px}
+.row label small{color:var(--muted);display:block;font-size:11px}
+input[type=number],input[type=text],select{width:100%;font:inherit;font-family:var(--font-mono);font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
+select{font-family:var(--font-body)}
+.row.wide{grid-template-columns:minmax(0,1fr)}
+.toggles{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}
+.toggles label{display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer}
+.sw{width:10px;height:10px;border-radius:2px;display:inline-block;flex:none}
+input[type=checkbox]{accent-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stage{display:flex;flex-direction:column;gap:12px;min-width:0}
+.viewer{position:relative;background:var(--viewport);border:1px solid var(--line);border-radius:6px;overflow:hidden;height:min(66vh,680px);min-height:360px}
+#cv{display:block;width:100%;height:100%}
+.views{position:absolute;top:10px;left:10px;right:10px;display:flex;flex-wrap:wrap;gap:6px}
+.btn{font:inherit;font-size:12px;font-weight:500;padding:5px 10px;border-radius:4px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.hud{position:absolute;right:10px;bottom:10px;background:color-mix(in srgb,var(--panel) 90%,transparent);border:1px solid var(--line);border-radius:4px;padding:6px 9px;font-family:var(--font-mono);font-size:11.5px;line-height:1.5;max-width:min(360px,72%)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;min-width:0}
+.svgbox{overflow-x:auto}
+.svgbox svg{display:block;width:100%;min-width:720px;height:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--font-head);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+td.n,th.n{text-align:right;font-family:var(--font-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.tot td{font-weight:600;border-top:2px solid var(--ink)}
+.tblwrap{overflow-x:auto}
+.flag{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:3px;border:1px solid currentColor;letter-spacing:.03em;white-space:nowrap}
+.flag.c{color:var(--ok)} .flag.a{color:var(--accent)} .flag.w{color:var(--warn)}
+p.note{color:var(--muted);font-size:12.5px;margin:8px 0 0;max-width:95ch}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;gap:5px;align-items:center}
+.wlist{display:flex;flex-wrap:wrap;gap:4px}
+.wlist .btn{padding:3px 7px;font-size:11.5px}
+</style>
+
+<header class="top">
+  <div>
+    <h1>Shed Concrete Walls — Whole-Building Tender Model</h1>
+    <p>Every in-situ concrete wall placed on the SDM ground floor plan (A101) at its drawn position, grid and thickness. Heights from SDM elevations A200/A201. CW1/CW2 set-up, reinforcement, starters, strip footings, 2700 × 1200 formply with 6 ties per sheet in brick stagger, cast-in fascia ferrules on the eave walls, and ARDEN lettering on the driveway-facing entry walls. Every layer can be switched off.</p>
+  </div>
+  <div class="tb">
+    <span>Project</span><b>572 Tallebudgera Creek Rd</b>
+    <span>Plans</span><b>SDM A101/A200/A201/A300 · 28/09/26 DWG</b>
+    <span>Structure</span><b>SIA 15579 Tender Issue B</b>
+    <span>Piles</span><b>Morgan — not received</b>
+    <span>Status</span><b style="color:var(--accent)">Tender model · not for construction</b>
+  </div>
+</header>
+
+<div class="wrap">
+  <aside class="rail" aria-label="Model controls">
+    <fieldset>
+      <h3>Layers</h3>
+      <div class="toggles" id="layerToggles"></div>
+    </fieldset>
+    <fieldset>
+      <h3>Wall set-up</h3>
+      <div class="row"><label for="base">Wall base <small>mm rel. FFL (RL 28250)</small></label><input id="base" type="number" value="-200" step="50"></div>
+      <div class="row"><label for="top">Wall top <small>mm rel. FFL</small></label><input id="top" type="number" value="2700" step="50"></div>
+      <div class="row"><label for="chim">Chimney top <small>mm rel. FFL</small></label><input id="chim" type="number" value="5930" step="50"></div>
+      <div class="row"><label for="cw1map">East end (grid 10–11)</label><select id="cw1map"><option value="CW1">CW1</option><option value="CW2">CW2</option></select></div>
+      <div class="row"><label for="cw2map">Entry, golf-sim bay, chimney</label><select id="cw2map"><option value="CW2">CW2</option><option value="CW1">CW1</option></select></div>
+    </fieldset>
+    <fieldset>
+      <h3>Footings</h3>
+      <div class="row"><label for="fw">Strip footing width <small>mm</small></label><input id="fw" type="number" value="600" step="50" min="300"></div>
+      <div class="row"><label for="fd">Strip footing depth <small>mm</small></label><input id="fd" type="number" value="500" step="50" min="200"></div>
+    </fieldset>
+    <fieldset>
+      <h3>Formply &amp; ties</h3>
+      <div class="row"><label for="orient">Sheet orientation</label><select id="orient"><option value="L">Landscape 2700 × 1200</option><option value="P">Portrait 1200 × 2700</option></select></div>
+      <div class="row"><label for="stag">Brick stagger <small>mm, alternate courses</small></label><input id="stag" type="number" value="1350" step="50" min="0"></div>
+      <div class="row"><label for="edge">Min. tie to wall end/top <small>mm</small></label><input id="edge" type="number" value="150" step="25" min="50"></div>
+    </fieldset>
+    <fieldset>
+      <h3>Fascia ferrules (eave walls)</h3>
+      <div class="row"><label for="fcrs">Centres <small>mm</small></label><input id="fcrs" type="number" value="600" step="50" min="200"></div>
+      <div class="row"><label for="fr1">Rows below top <small>mm</small></label><input id="fr1" type="text" value="100,250"></div>
+    </fieldset>
+    <fieldset>
+      <h3>Lettering — Montserrat Light, raised</h3>
+      <div class="row wide"><label for="sign">Option</label>
+        <select id="sign">
+          <option value="A">1 · ARDEN in raised panel, LED cast in underside</option>
+          <option value="B">2 · ARDEN raised on wall, garden uplights</option>
+          <option value="C" selected>3 · ARDEN on S1, address on S2</option>
+          <option value="0">None</option>
+        </select></div>
+      <div class="row"><label for="nm">Name</label><input id="nm" type="text" value="ARDEN"></div>
+      <div class="row wide"><label for="addr">Address (option 3)</label><input id="addr" type="text" value="572 TALLEBUDGERA CREEK RD"></div>
+      <div class="row"><label for="lh">Name cap height <small>mm</small></label><input id="lh" type="number" value="300" step="10" min="80"></div>
+      <div class="row"><label for="ly">Name centre height <small>mm above FFL</small></label><input id="ly" type="number" value="1500" step="50"></div>
+      <div class="row"><label for="lp">Projection <small>mm</small></label><input id="lp" type="number" value="20" step="5" min="5"></div>
+    </fieldset>
+  </aside>
+
+  <main class="stage">
+    <div class="viewer">
+      <canvas id="cv" aria-label="3D model of all concrete walls on the floor plan"></canvas>
+      <div class="views" id="views">
+        <button class="btn on" data-v="iso">Whole building</button>
+        <button class="btn" data-v="plan">Plan</button>
+        <button class="btn" data-v="south">Driveway (south)</button>
+        <button class="btn" data-v="entry">Entry + ARDEN</button>
+        <button class="btn" data-v="bay">Golf-sim bay</button>
+        <button class="btn" data-v="east">East end</button>
+        <button class="btn" data-v="chim">Terrace chimney</button>
+        <button class="btn" id="cut">Section cut: off</button>
+      </div>
+      <div class="hud" id="hud"></div>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="tabs" role="tablist">
+      <button class="btn on" data-tab="plan" role="tab">Wall plan</button>
+      <button class="btn" data-tab="ties" role="tab">Tie layouts</button>
+      <button class="btn" data-tab="qty" role="tab">Quantities</button>
+      <button class="btn" data-tab="src" role="tab">Sources &amp; flags</button>
+    </div>
+    <section class="panel" id="tab-plan">
+      <h2>Concrete wall plan on A101</h2>
+      <div class="svgbox" id="planSvg"></div>
+      <p class="note">Grey linework is the SDM A101 ground floor plan (walls, glazing, grids) as drawn. Coloured fills are the A-WALL-PATT concrete hatches, one per wall segment, each tagged with its ID and type. Coordinates are measured from grid 1 and the south face line (RL datum FFL +28250).</p>
+    </section>
+    <section class="panel" id="tab-ties" hidden>
+      <h2>Formply &amp; tie layout per wall</h2>
+      <div class="wlist" id="wlist"></div>
+      <div class="svgbox" id="tieSvg" style="margin-top:10px"></div>
+      <p class="note">Elevation of the selected wall segment, viewed from its exposed face. Both faces use the same layout, so ties pass straight through. Ties closer to a wall end or top than the minimum are dropped; cut sheets are hatched.</p>
+    </section>
+    <section class="panel" id="tab-qty" hidden>
+      <h2>Quantities — all walls</h2>
+      <div class="tblwrap" id="qtyTbl"></div>
+      <p class="note">Measured from the model. Rebar mass: N12 0.888 kg/m, N16 1.58 kg/m; no laps, wastage or chairs. Formply area is both faces. Corner overlaps between segments are not deducted (small). Footing volume assumes the strip size set at left until Morgan's pile/footing design is received.</p>
+    </section>
+    <section class="panel" id="tab-src" hidden>
+      <h2>Sources, assumptions &amp; open items</h2>
+      <div class="tblwrap" id="srcTbl"></div>
+    </section>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const UL={"i":[[14960,11380,15445,11380],[15445,11380,15445,11580],[15445,11580,14760,11580],[15795,11380,16945,11380],[17035,11380,18360,11380],[18360,11380,18360,11580],[18360,11580,15795,11580],[15795,11580,15795,11380],[18710,11380,19660,11380],[19860,11580,18710,11580],[18710,11580,18710,11380],[19660,200,17610,200],[17610,200,17610,0],[17610,0,19860,0],[17010,200,14960,200],[14760,0,17010,0],[17010,0,17010,200],[35220,11380,36020,11380],[36220,11580,35020,11580],[35020,11580,35020,9780],[35220,9980,35220,11380],[36020,200,35220,200],[35020,0,36220,0],[35220,200,35220,1600],[35020,1800,35020,0],[36020,11380,36020,9980],[36020,9780,36020,1800],[36020,1600,36020,200],[36220,0,36220,11580],[35020,9780,36020,9780],[36020,9980,35220,9980],[35220,1600,36020,1600],[36020,1800,35020,1800],[2980,1900,1490,1900],[1290,1700,3180,1700],[1490,1900,1490,2100],[1290,2300,1290,1700],[1490,2100,2980,2100],[3180,2300,1290,2300],[2980,2100,2980,1900],[3180,1700,3180,2300],[1290,9680,1490,9680],[1490,9680,1490,9880],[1490,9880,1290,9880],[1290,9880,1290,9680],[14960,9880,14960,11380],[14760,11580,14760,9880],[14760,9880,14960,9880],[18720,9880,18720,11380],[18720,10780,18710,10780],[18710,11380,18710,9880],[18710,9880,18720,9880],[18720,11380,18710,11380],[19660,11380,19660,9880],[19660,9880,19860,9880],[19860,9880,19860,11580],[19660,1790,19660,200],[19860,0,19860,1790],[19860,1790,19660,1790],[14960,200,14960,1790],[14960,1790,14760,1790],[14760,1680,14760,0]],"f":[[19860,0,35020,0],[17983,9880,17107,9880],[16915,9880,16045,9880],[1290,0,1290,-2763],[35574,-5029,36301,-4084],[37868,-2049,39278,-217],[39332,-147,39446,0],[39446,0,36220,0],[14760,0,1290,0],[4960,9880,1490,9880],[1290,9680,1290,2300],[3180,1700,4960,1700],[4980,2720,4980,8860],[1040,8890,1040,2690],[1290,8890,790,8890],[790,8890,790,2690],[790,2690,1290,2690],[4262,1649,4224,1649],[4011,910,4051,909],[4282,829,4244,829],[4051,70,4091,69],[16015,9890,16025,9890],[16045,9890,16915,9890],[16935,9890,16945,9890],[17035,9890,17110,9963],[17150,10001,17732,10566],[17732,10692,17491,10930],[18710,11380,18360,11092],[18163,10930,17862,10682],[17862,10575,18710,9890],[18013,9890,18003,9890],[17983,9890,17150,9890],[17110,9890,17107,9890],[17087,9890,17077,9890],[18360,11380,18710,11380]],"w":[[35020,9900,30240,9900],[30240,9900,30240,9780],[30240,9780,31430,9780],[31590,9780,35020,9780],[35020,9780,35020,9780],[29040,9900,26550,9900],[26550,9900,26550,9780],[26550,9780,29040,9780],[29040,9780,29040,9900],[25350,9900,22860,9900],[22860,9900,22860,9780],[22860,9780,25350,9780],[25350,9780,25350,9900],[21660,9900,19910,9900],[19910,9900,19910,9890],[19910,9780,20425,9780],[20425,9780,20425,9782],[20425,9782,20515,9782],[20515,9782,20515,9780],[20515,9780,21660,9780],[21660,9780,21660,9900],[30240,9880,35020,9880],[26550,9880,29040,9880],[22860,9880,25350,9880],[19910,9880,21660,9880],[30240,9790,35020,9790],[26550,9790,29040,9790],[22860,9790,25350,9790],[19910,9790,21660,9790],[14860,9900,13260,9900],[13260,9900,13260,9780],[13260,9780,14105,9780],[14105,9780,14105,9782],[14105,9782,14195,9782],[14195,9782,14195,9780],[14195,9780,14860,9780],[14860,9890,14860,9900],[10560,9900,8670,9900],[8670,9900,8670,9780],[8670,9780,10560,9780],[10560,9780,10560,9900],[5970,9900,4960,9900],[5190,9780,5970,9780],[5970,9780,5970,9900],[4980,9880,5970,9880],[8670,9880,10560,9880],[13260,9880,14860,9880],[14860,9880,14860,9880],[5180,9790,5970,9790],[8670,9790,10560,9790],[13260,9790,14860,9790],[4960,1680,10560,1680],[10560,1680,10560,1800],[10560,1800,5190,1800],[13260,1680,14760,1680],[14760,1790,14760,1800],[14760,1800,14195,1800],[14195,1800,14195,1798],[14195,1798,14105,1798],[14105,1798,14105,1800],[14105,1800,13260,1800],[13260,1800,13260,1680],[14760,1700,13260,1700],[10560,1700,4980,1700],[14760,1680,14760,1790],[14760,1790,13260,1790],[10560,1790,5180,1790],[19860,1680,35030,1680],[35030,1680,35030,1800],[35030,1800,20515,1800],[20515,1800,20515,1798],[20515,1798,20425,1798],[20425,1798,20425,1800],[20425,1800,19860,1800],[19860,1800,19860,1790],[35030,1700,19860,1700],[35030,1790,19860,1790],[31540,1800,31540,8180],[31430,8180,31430,1800],[31430,1800,31540,1800],[31530,8180,31530,1800],[31440,8180,31440,1800],[14860,9780,16015,9780],[16015,9780,16015,9810],[16015,9810,15145,9810],[15145,9810,15145,9860],[15145,9860,16015,9860],[16015,9860,16015,9890],[16015,9890,14860,9890],[16945,9780,17077,9780],[17077,9780,17077,9890],[17077,9890,17035,9890],[16945,9890,16945,9780],[18013,9780,19910,9780],[19910,9890,18013,9890],[18013,9890,18013,9780],[16015,9790,14860,9790],[17077,9790,16945,9790],[19910,9790,18013,9790],[19910,9880,19910,9890],[14860,9890,14860,9880],[16015,9880,14860,9880],[19910,9880,18013,9880],[14100,8090,14805,8090],[14915,8090,19705,8090],[19815,8090,20515,8090],[20515,8200,14100,8200],[14100,8200,14100,8090],[20515,8100,19805,8100],[14815,8100,14100,8100],[20425,8100,20425,8200],[20425,8190,14100,8190],[19715,8100,14915,8100],[14805,3490,14100,3490],[14100,3490,14100,3380],[14100,3380,14915,3380],[14100,3480,14815,3480],[14100,3390,14905,3390],[20515,3490,19815,3490],[19705,3380,20515,3380],[20515,3380,20515,3490],[19805,3480,20515,3480],[19715,3390,20515,3390],[5190,1800,5190,2690],[5190,2690,5170,2690],[4980,2690,4960,2690],[4960,2690,4960,1680],[5190,8890,5190,9780],[4960,9900,4960,8890],[4960,8890,4980,8890],[5170,8890,5190,8890],[5180,9790,5180,8890],[5180,2690,5180,1790],[4980,9880,4980,9347],[4980,9332,4980,8905],[4980,2675,4980,2248],[4980,2233,4980,1700],[16945,11380,16945,9890],[17035,9890,17035,11380],[17077,9880,16945,9880],[17035,9890,17035,9880],[17035,11380,16945,11380],[14805,8090,14805,3490],[14915,3380,14915,8090],[14815,3480,14815,8100],[14915,8100,14915,8090],[14905,8100,14915,8100],[14905,3390,14905,8100],[19815,3490,19815,8090],[19705,8090,19705,3380],[19805,8100,19805,3480],[19705,8100,19705,8090],[19715,8100,19715,3390],[20515,8090,20515,8200],[20515,9782,20515,9790],[20425,9782,20425,9790]],"s":[[35175,-6000,35175,14694],[31485,-6000,31485,14694],[27795,-6000,27795,14694],[24105,-6000,24105,14694],[37420,-6000,37420,14694],[9615,-6000,9615,14694],[5025,-6000,5025,14694],[90,-6000,90,14694],[-416,9835,38565,9835],[-416,11580,38565,11580],[-416,1745,38565,1745],[-416,0,38565,0],[1290,-6000,1290,14694],[14860,-6000,14860,14694],[19760,-6000,19760,14694]],"t":[[19910,9785,20425,9785],[20515,9785,21660,9785],[22860,9785,25350,9785],[26550,9785,29040,9785],[30240,9785,35020,9785],[5190,9785,5970,9785],[8670,9785,10560,9785],[13260,9785,14860,9785],[5190,1795,10560,1795],[13260,1795,14760,1795],[19860,1795,35030,1795],[31535,1800,31535,8180],[31435,1800,31435,8180],[18013,9785,19910,9785],[16945,9785,17077,9785],[14860,9785,16015,9785],[18013,9885,19910,9885],[17035,9885,17077,9885],[14860,9885,16015,9885],[14915,8095,19705,8095],[14100,8095,14815,8095],[19805,8095,20515,8095],[14100,8195,20425,8195],[14100,3485,14815,3485],[14100,3385,14915,3385],[19805,3485,20515,3485],[19705,3385,20515,3385],[5185,1790,5185,2690],[5185,8890,5185,9790],[14810,3490,14810,8090],[14910,3390,14910,8100],[19810,3490,19810,8090],[19710,3390,19710,8100]]};
+// Grids, relative to grid 1 (x) and south face line y=179195 (y). From A101.
+const GX=[["1",0],["2",1200],["3",4935],["4",9525],["5",14770],["6",19670],["7",24015],["8",27705],["9",31395],["10",34998],["11",37243]];
+const GY=[["A",11698],["B",9953],["C",1863],["D",118]];
+// Concrete wall segments = A-WALL-PATT solid hatches on A101 (200 thick). grp: N golf-sim bay, S entry, E east end, T terrace chimney, P pier.
+// face: exposed (outside) face direction. eave: runs parallel to the eaves, so carries the concealed gutter / fascia.
+const SEG=[
+ {id:"N1",grp:"N",x0:14760,x1:15445,y0:11380,y1:11580,face:"N",eave:1},
+ {id:"N2",grp:"N",x0:15795,x1:18360,y0:11380,y1:11580,face:"N",eave:1},
+ {id:"N3",grp:"N",x0:18710,x1:19860,y0:11380,y1:11580,face:"N",eave:1},
+ {id:"N4",grp:"N",x0:14760,x1:14960,y0:9880,y1:11380,face:"W"},
+ {id:"N5",grp:"N",x0:19660,x1:19860,y0:9880,y1:11380,face:"E"},
+ {id:"S1",grp:"S",x0:14760,x1:17010,y0:0,y1:200,face:"S",eave:1,sign:"name"},
+ {id:"S2",grp:"S",x0:17610,x1:19860,y0:0,y1:200,face:"S",eave:1,sign:"addr"},
+ {id:"S3",grp:"S",x0:14760,x1:14960,y0:200,y1:1790,face:"W"},
+ {id:"S4",grp:"S",x0:19660,x1:19860,y0:200,y1:1790,face:"E"},
+ {id:"E1",grp:"E",x0:36020,x1:36220,y0:200,y1:11380,face:"E"},
+ {id:"E2",grp:"E",x0:35020,x1:36220,y0:11380,y1:11580,face:"N",eave:1},
+ {id:"E3",grp:"E",x0:35020,x1:36220,y0:0,y1:200,face:"S",eave:1},
+ {id:"E4",grp:"E",x0:35020,x1:35220,y0:9780,y1:11380,face:"W"},
+ {id:"E5",grp:"E",x0:35220,x1:36020,y0:9780,y1:9980,face:"S"},
+ {id:"E6",grp:"E",x0:35020,x1:35220,y0:200,y1:1600,face:"W"},
+ {id:"E7",grp:"E",x0:35020,x1:36020,y0:1600,y1:1800,face:"N"},
+ {id:"T1",grp:"T",x0:1490,x1:2980,y0:1700,y1:1900,face:"S"},
+ {id:"T2",grp:"T",x0:1290,x1:1490,y0:1700,y1:2300,face:"W"},
+ {id:"T3",grp:"T",x0:1490,x1:3180,y0:2100,y1:2300,face:"N"},
+ {id:"T4",grp:"T",x0:2980,x1:3180,y0:1700,y1:2100,face:"E"},
+ {id:"P1",grp:"P",x0:1290,x1:1490,y0:9680,y1:9880,face:"W"}
+];
+const GRP={N:"Golf-sim bay (north, grids 5–6)",S:"Entry walls (south / driveway, grids 5–6)",E:"East end (grids 10–11)",T:"Terrace chimney (grid 2)",P:"Terrace pier (grid 2 / B)"};
+const KG={N12:0.888,N16:1.58};
+
+function P(){
+  const n=id=>+$(id).value;
+  return {base:n("base"),top:n("top"),chim:n("chim"),fw:n("fw"),fd:n("fd"),orient:$("orient").value,stag:n("stag"),edge:n("edge"),
+    fcrs:Math.max(200,n("fcrs")),frows:$("fr1").value.split(/[ ,]+/).map(Number).filter(v=>v>0),
+    sign:$("sign").value,nm:$("nm").value.trim()||"ARDEN",addr:$("addr").value.trim(),lh:n("lh"),ly:n("ly"),lp:n("lp"),
+    map:{E:$("cw1map").value,N:$("cw2map").value,S:$("cw2map").value,T:$("cw2map").value,P:$("cw2map").value}};
+}
+// wall-local geometry: along = long axis length, t = thickness
+function geo(s,p){
+  const lx=s.x1-s.x0, ly=s.y1-s.y0, alongX=lx>=ly;
+  const L=alongX?lx:ly, t=alongX?ly:lx;
+  const top=s.grp==="T"?p.chim:p.top;
+  return {L,t,alongX,H:top-p.base,top,type:p.map[s.grp]};
+}
+// formply layout on one face (wall-local u along 0..L, v up 0..H from base)
+function layout(L,H,p){
+  const sw=p.orient==="L"?2700:1200, sh=p.orient==="L"?1200:2700;
+  const sheets=[],bolts=[];let dropped=0;
+  const bu=p.orient==="L"?[450,1350,2250]:[300,900];
+  const bv=p.orient==="L"?[300,900]:[450,1350,2250];
+  for(let c=0,v0=0;v0<H-1;c++,v0+=sh){
+    const h=Math.min(sh,H-v0); const off=(c%2)?(p.stag%sw):0;
+    for(let u0=-off;u0<L-1;u0+=sw){
+      const a=Math.max(0,u0),b=Math.min(L,u0+sw);
+      if(b-a<1) continue;
+      sheets.push({u0:a,u1:b,v0,v1:v0+h,cut:(b-a<sw-1)||(h<sh-1)});
+      let vs=bv.filter(v=>v<=h-p.edge+1e-6);
+      if(!vs.length&&h>=2*p.edge) vs=[h/2];
+      for(const du of bu) for(const dv of vs){
+        const u=u0+du, v=v0+dv;
+        if(u<a||u>b) continue;
+        if(u<p.edge||u>L-p.edge||v>H-p.edge){dropped++;continue;}
+        bolts.push({u,v});
+      }
+      // sheets wholly cut so small that no bolt survives still need restraint: flag only
+    }
+  }
+  return {sheets,bolts,dropped,sw,sh};
+}
+function reo(g,s,p){
+  const c=40, Lb=g.L-2*c, Hb=g.H-2*c;
+  const r={vert:[],horiz:[],start:[],ubar:[],top:[],kg:0,lines:{}};
+  const add=(k,bar,len,n)=>{r.kg+=KG[bar]*len/1000*n;r.lines[k]=(r.lines[k]||0)+KG[bar]*len/1000*n;};
+  const faces=g.type==="CW1"?[c+12-g.t/2+6,g.t/2-c-12-6]:[0];
+  const vs=g.type==="CW1"?300:200, hs=200, hBar=g.type==="CW1"?"N12":"N16";
+  const nv=Math.max(2,Math.floor(Lb/vs)+1), nh=Math.max(2,Math.floor(Hb/hs)+1);
+  for(const f of faces){
+    for(let i=0;i<nv;i++) r.vert.push({u:c+i*(Lb/(nv-1)),w:f});
+    for(let j=0;j<nh;j++) r.horiz.push({v:c+j*(Hb/(nh-1)),w:f});
+    for(let i=0;i<Math.max(2,Math.floor(Lb/200)+1);i++) r.start.push({u:c+i*(Lb/Math.max(1,Math.floor(Lb/200))),w:f});
+    for(let k=0;k<2;k++) r.top.push({w:f+(k?-1:1)*0});
+  }
+  add("Vertical "+"N12-"+vs+(faces.length>1?" EF":" central"),"N12",Hb,nv*faces.length);
+  add("Horizontal "+hBar+"-200"+(faces.length>1?" EF":" central"),hBar,Lb,nh*faces.length);
+  const nst=r.start.length; add("Starters N12-200 (600 lap + 300 cog + embed)","N12",600+300+(p.fd-50),nst);
+  add("Top trimmers 4-N12 (S50 sect. A)","N12",Lb,4);
+  if(g.type==="CW1"){ const nu=Math.floor(Hb/200)+1; for(let j=0;j<nu;j++) r.ubar.push({v:c+j*(Hb/Math.max(1,nu-1))}); add("End U-bars N16-200 (both ends)","N16",2*600+g.t-2*c,nu*2); }
+  return r;
+}
+
+// ---------- three.js ----------
+const canvas=$("cv");
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+renderer.localClippingEnabled=true; renderer.shadowMap.enabled=true;
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(40,1,0.05,500);
+const controls=new THREE.OrbitControls(camera,canvas); controls.enableDamping=true;
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a8f8c,0.75));
+const sun=new THREE.DirectionalLight(0xffffff,0.65); sun.position.set(-12,30,18); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-30,right:30,top:20,bottom:-20,near:1,far:90}); scene.add(sun);
+const S=0.001; // mm -> m. World: X = plan x, Z = -plan y, Y = height rel FFL. Centred on building.
+const CX=18110, CY=5790;
+const W=(x,y,h)=>new THREE.Vector3((x-CX)*S,h*S,-(y-CY)*S);
+const clip=new THREE.Plane(new THREE.Vector3(0,0,-1),0); let cutOn=false;
+const LAYERS=[
+ ["plan","A101 floor plan","#8a918d",true],["grids","Grids","#9aa29e",true],
+ ["concrete","Concrete walls","#b9bdb8",true],["vert","Vertical bars","#c0392b",false],["horiz","Horizontal bars","#e67e22",false],
+ ["starters","Starter bars","#2e8b57",false],["ubars","U-bars / trimmers","#8e44ad",false],["footing","Strip footings","#9c8f7a",true],
+ ["form","Formply sheets","#c9a25c",false],["ties","Tie bolts","#222222",false],["ferr","Fascia ferrules","#d4a017",true],
+ ["sign","Lettering + lights","#f2c14e",true],["labels","Wall IDs","#d0661f",true]
+];
+const groups={}; for(const [k] of LAYERS){groups[k]=new THREE.Group();scene.add(groups[k]);}
+$("layerToggles").innerHTML=LAYERS.map(([k,l,c,on])=>`<label><input type="checkbox" data-l="${k}" ${on?"checked":""}><span class="sw" style="background:${c}"></span>${l}</label>`).join("");
+$("layerToggles").addEventListener("change",e=>{const k=e.target.dataset.l;if(k){groups[k].visible=e.target.checked;draw();}});
+for(const [k,,,on] of LAYERS) groups[k].visible=on;
+
+function clear(g){while(g.children.length){const o=g.children.pop();o.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.material&&m.material.map)m.material.map.dispose();});}}
+function cssv(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
+function mat(c,o={}){return new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.85,metalness:0,clippingPlanes:cutOn?[clip]:[]},o));}
+function lmat(c,o={}){return new THREE.LineBasicMaterial(Object.assign({color:c,clippingPlanes:cutOn?[clip]:[]},o));}
+// box from plan extents (mm) and heights
+function pbox(g,x0,x1,y0,y1,h0,h1,m,shadow=true){
+  const geo=new THREE.BoxGeometry(Math.max(1,x1-x0)*S,Math.max(1,h1-h0)*S,Math.max(1,y1-y0)*S);
+  const me=new THREE.Mesh(geo,m); me.position.copy(W((x0+x1)/2,(y0+y1)/2,(h0+h1)/2)); me.castShadow=me.receiveShadow=shadow; g.add(me); return me;
+}
+// wall-local (u along, w across from centre, v height from base) -> world
+function L2W(s,g,u,w,v,p){
+  const cxp=(s.x0+s.x1)/2, cyp=(s.y0+s.y1)/2;
+  return g.alongX?W(s.x0+u,cyp+w,p.base+v):W(cxp+w,s.y0+u,p.base+v);
+}
+function segLines(group,pts,color,o){const geo=new THREE.BufferGeometry().setFromPoints(pts);const l=new THREE.LineSegments(geo,lmat(color,o));group.add(l);return l;}
+function labelSprite(txt,col){
+  const c=document.createElement("canvas");c.width=256;c.height=96;const x=c.getContext("2d");
+  x.fillStyle="rgba(255,255,255,.92)";x.fillRect(0,0,256,96);x.strokeStyle=col;x.lineWidth=6;x.strokeRect(3,3,250,90);
+  x.fillStyle="#1d2421";x.font="600 44px IBM Plex Sans Condensed, sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText(txt,128,50);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));sp.scale.set(0.9,0.34,1);sp.renderOrder=9;return sp;
+}
+
+// raised lettering: rasterise text in Montserrat Light, merge pixel runs into one extruded mesh
+function textMesh(txt,capH,depth,color,maxW){
+  const px=6; // mm per pixel
+  const fs=Math.round(capH/0.70/px); // Montserrat cap height ~0.70 em
+  const c=document.createElement("canvas"),x=c.getContext("2d");
+  const font=`300 ${fs}px Montserrat, sans-serif`; x.font=font;
+  const track=0.18*fs; const chars=[...txt];
+  let wpx=chars.reduce((a,ch)=>a+x.measureText(ch).width,0)+track*(chars.length-1);
+  let scale=1; if(maxW&&wpx*px>maxW){scale=maxW/(wpx*px);}
+  c.width=Math.ceil(wpx)+8;c.height=Math.ceil(fs*1.1)+8;
+  x.font=font;x.fillStyle="#000";x.textBaseline="alphabetic";
+  let cx=4;for(const ch of chars){x.fillText(ch,cx,4+fs*0.86);cx+=x.measureText(ch).width+track;}
+  const d=x.getImageData(0,0,c.width,c.height).data;
+  const pos=[];const pushBox=(a,b,r0,r1)=>{ // pixel cols a..b, rows r0..r1
+    const X0=a*px,X1=b*px,Y0=-(r1)*px,Y1=-(r0)*px,Z0=0,Z1=depth;
+    const v=[[X0,Y0,Z1],[X1,Y0,Z1],[X1,Y1,Z1],[X0,Y1,Z1],[X0,Y0,Z0],[X1,Y0,Z0],[X1,Y1,Z0],[X0,Y1,Z0]];
+    const f=[[0,1,2,0,2,3],[1,5,6,1,6,2],[5,4,7,5,7,6],[4,0,3,4,3,7],[3,2,6,3,6,7],[4,5,1,4,1,0]];
+    for(const q of f) for(const i of q) pos.push(...v[i]);
+  };
+  for(let r=0;r<c.height;r++){let a=-1;for(let col=0;col<=c.width;col++){const on=col<c.width&&d[(r*c.width+col)*4+3]>110;if(on&&a<0)a=col;if(!on&&a>=0){pushBox(a,col,r,r+1);a=-1;}}}
+  const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));geo.computeVertexNormals();
+  geo.computeBoundingBox();const bb=geo.boundingBox;geo.translate(-(bb.min.x+bb.max.x)/2,-(bb.min.y+bb.max.y)/2,0);
+  geo.scale(S*scale,S*scale,S);
+  const m=new THREE.Mesh(geo,mat(color,{roughness:.9}));m.castShadow=true;
+  return {mesh:m,w:wpx*px*scale,h:capH*scale};
+}
+
+let state={};
+function build(){
+  const p=P(); state.p=p;
+  for(const k in groups) clear(groups[k]);
+  const conc=mat(0xb9bdb8), conc2=mat(0xa9b4bd), foot=mat(0x9c8f7a), ply=mat(0xc9a25c,{transparent:true,opacity:.35,side:THREE.DoubleSide,depthWrite:false});
+  // underlay
+  const ulCol={t:0x8a6a2c,w:0x59605c,i:0x7d8783,g:0x3e8f5a,d:0x3e8f5a,f:0xa4aca8,c:0x9a6a2a};
+  for(const k in UL){ if(k==="s") continue; const pts=[];for(const l of UL[k]){pts.push(W(l[0],l[1],1),W(l[2],l[3],1));} segLines(groups.plan,pts,ulCol[k]||0x777777);}
+  const gplane=new THREE.Mesh(new THREE.PlaneGeometry(60,34),new THREE.MeshStandardMaterial({color:0xd9ddd5,roughness:1}));
+  gplane.rotation.x=-Math.PI/2;gplane.position.y=-0.002;gplane.receiveShadow=true;groups.plan.add(gplane);
+  const slab=pbox(groups.plan,0+1200,37243-1000,0,11580,-130,0,mat(0xcfd2cc,{transparent:true,opacity:.55}),false); slab.receiveShadow=true;
+  // grids
+  {const pts=[];for(const [n,x] of GX){pts.push(W(x,-2500,2),W(x,14500,2));const sp=labelSprite(n,"#888");sp.position.copy(W(x,15200,0));sp.scale.set(.6,.6*.375,1);groups.grids.add(sp);}
+   for(const [n,y] of GY){pts.push(W(-1800,y,2),W(39500,y,2));const sp=labelSprite(n,"#888");sp.position.copy(W(40300,y,0));sp.scale.set(.6,.6*.375,1);groups.grids.add(sp);}
+   segLines(groups.grids,pts,0x9aa29e,{transparent:true,opacity:.7});}
+  state.walls=[];
+  const ferMesh=new THREE.CylinderGeometry(.009,.009,.06,10), boltGeo=new THREE.CylinderGeometry(.008,.008,1,8);
+  const brass=mat(0xd4a017,{metalness:.6,roughness:.4}), steel=mat(0x222222,{metalness:.4,roughness:.5});
+  for(const s of SEG){
+    const g=geo(s,p); const lo=layout(g.L,g.H,p); const r=reo(g,s,p);
+    state.walls.push({s,g,lo,r});
+    const m=g.type==="CW1"?conc:conc2;
+    pbox(groups.concrete,s.x0,s.x1,s.y0,s.y1,p.base,g.top,m);
+    // footing (strip, centred)
+    const fwh=p.fw/2, cxp=(s.x0+s.x1)/2, cyp=(s.y0+s.y1)/2;
+    if(g.alongX) pbox(groups.footing,s.x0-(fwh-g.t/2)*0,s.x1,cyp-fwh,cyp+fwh,p.base-p.fd,p.base,foot);
+    else pbox(groups.footing,cxp-fwh,cxp+fwh,s.y0,s.y1,p.base-p.fd,p.base,foot);
+    // reo
+    const vp=[],hp=[],sp=[],up=[];
+    for(const b of r.vert) vp.push(L2W(s,g,b.u,b.w,40,p),L2W(s,g,b.u,b.w,g.H-40,p));
+    for(const b of r.horiz) hp.push(L2W(s,g,40,b.w,b.v,p),L2W(s,g,g.L-40,b.w,b.v,p));
+    for(const b of r.start){ sp.push(L2W(s,g,b.u,b.w,600,p),L2W(s,g,b.u,b.w,-(p.fd-60),p)); const cog=(b.w>=0?1:-1)*Math.min(300,p.fw/2-60); sp.push(L2W(s,g,b.u,b.w,-(p.fd-60),p),L2W(s,g,b.u,b.w+(b.w===0?Math.min(250,p.fw/2-60):cog),-(p.fd-60),p)); }
+    for(const b of r.ubar) for(const e of [40,g.L-40]){const d=e<g.L/2?1:-1; const w=g.t/2-52; up.push(L2W(s,g,e+d*600,-w,b.v,p),L2W(s,g,e,-w,b.v,p),L2W(s,g,e,-w,b.v,p),L2W(s,g,e,w,b.v,p),L2W(s,g,e,w,b.v,p),L2W(s,g,e+d*600,w,b.v,p));}
+    for(const w of (g.type==="CW1"?[g.t/2-60,-(g.t/2-60)]:[0])) for(const dv of [60,110]) up.push(L2W(s,g,40,w,g.H-dv,p),L2W(s,g,g.L-40,w,g.H-dv,p));
+    segLines(groups.vert,vp,0xc0392b);segLines(groups.horiz,hp,0xe67e22);segLines(groups.starters,sp,0x2e8b57);segLines(groups.ubars,up,0x8e44ad);
+    // formply both faces + sheet joints
+    const fp=[];
+    for(const side of [-1,1]){
+      const w=side*(g.t/2+18);
+      const a=L2W(s,g,0,w,0,p),b=L2W(s,g,g.L,w,g.H,p);
+      const pl=new THREE.Mesh(new THREE.PlaneGeometry(g.L*S,g.H*S),ply);
+      pl.position.set((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2); if(!g.alongX) pl.rotation.y=Math.PI/2; groups.form.add(pl);
+      for(const sh of lo.sheets){const q=[[sh.u0,sh.v0],[sh.u1,sh.v0],[sh.u1,sh.v1],[sh.u0,sh.v1]];for(let i=0;i<4;i++){const A=q[i],B=q[(i+1)%4];fp.push(L2W(s,g,A[0],w,A[1],p),L2W(s,g,B[0],w,B[1],p));}}
+    }
+    segLines(groups.form,fp,0x8a6a2c);
+    // ties: through-bolts across the wall
+    const tl=(g.t+80)*S;
+    for(const b of lo.bolts){const me=new THREE.Mesh(boltGeo,steel);me.scale.y=tl;me.position.copy(L2W(s,g,b.u,0,b.v,p));if(g.alongX)me.rotation.x=Math.PI/2;else me.rotation.z=Math.PI/2;groups.ties.add(me);}
+    // fascia ferrules on eave walls, exposed face, rows below top
+    state.walls[state.walls.length-1].ferr=0;
+    if(s.eave){ const sg=(s.face==="N"||s.face==="E")?1:-1; const n=Math.floor((g.L-300)/p.fcrs);
+      for(let i=0;i<=n;i++) for(const rr of p.frows){ const u=150+i*(g.L-300)/Math.max(1,n); const me=new THREE.Mesh(ferMesh,brass); me.position.copy(L2W(s,g,u,sg*(g.t/2-25),g.H-rr,p)); if(g.alongX)me.rotation.x=Math.PI/2;else me.rotation.z=Math.PI/2; groups.ferr.add(me); state.walls[state.walls.length-1].ferr++; }
+      // concealed gutter zone (nominal 200x200) + 300 PFC fascia outline
+      const yy=g.alongX?(sg>0?s.y1:s.y0):0;
+      if(g.alongX){ pbox(groups.ferr,s.x0,s.x1,sg>0?s.y1+10:s.y0-310,sg>0?s.y1+310:s.y0-10,g.top-50,g.top+250,mat(0x4a6278,{transparent:true,opacity:.35}),false); }
+    }
+    // labels
+    const lb=labelSprite(s.id+" · "+g.type,g.type==="CW1"?"#c0562a":"#2c6e9b"); lb.position.copy(W(cxp,cyp,g.top+450)); groups.labels.add(lb);
+  }
+  // lettering
+  buildSign(p);
+  hud(); draw();
+}
+function buildSign(p){
+  if(p.sign==="0") return;
+  const segN=SEG.find(s=>s.sign==="name"), segA=SEG.find(s=>s.sign==="addr");
+  const face=(s)=>({x:(s.x0+s.x1)/2,y:s.y0,L:s.x1-s.x0}); // south face
+  const stone=0xbfc3be;
+  const place=(s,txt,capH,yc,proud,maxW)=>{const f=face(s);const t=textMesh(txt,capH,proud,stone,maxW);t.mesh.position.copy(W(f.x,f.y,yc));t.mesh.position.z+=0;groups.sign.add(t.mesh);return t;};
+  if(p.sign==="A"){
+    const f=face(segN); const pw=Math.min(f.L-300,p.lh*6.2), ph=p.lh*2.1, pd=40;
+    pbox(groups.sign,f.x-pw/2,f.x+pw/2,f.y-pd,f.y,p.ly-ph/2,p.ly+ph/2,mat(stone));
+    const t=textMesh(p.nm,p.lh,p.lp,stone,pw-2*p.lh*.5); t.mesh.position.copy(W(f.x,f.y-pd,p.ly)); groups.sign.add(t.mesh);
+    // LED strip cast into underside of panel
+    pbox(groups.sign,f.x-pw/2+60,f.x+pw/2-60,f.y-pd+5,f.y-10,p.ly-ph/2-6,p.ly-ph/2,new THREE.MeshBasicMaterial({color:0xfff2c4}),false);
+    const sl=new THREE.SpotLight(0xffe7b0,1.4,4,Math.PI/3,.6);sl.position.copy(W(f.x,f.y-pd-20,p.ly-ph/2-10));sl.target.position.copy(W(f.x,f.y-200,-200));groups.sign.add(sl,sl.target);
+  } else {
+    const f=face(segN); place(segN,p.nm,p.lh,p.ly,p.lp,f.L-400);
+    if(p.sign==="C"&&p.addr){const fa=face(segA); place(segA,p.addr,Math.max(60,p.lh*0.33),p.ly,p.lp,fa.L-300);}
+    // garden uplights in front of each lettered wall
+    const ups=p.sign==="C"?[segN,segA]:[segN];
+    for(const s of ups){const f=face(s);for(const dx of [-f.L/4,f.L/4]){
+      const fit=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,.03,16),new THREE.MeshBasicMaterial({color:0xfff2c4}));fit.position.copy(W(f.x+dx,f.y-500,0));groups.sign.add(fit);
+      const sl=new THREE.SpotLight(0xffe7b0,1.1,5,Math.PI/9,.5);sl.position.copy(W(f.x+dx,f.y-500,20));sl.target.position.copy(W(f.x+dx,f.y,2400));groups.sign.add(sl,sl.target);}}
+  }
+}
+function hud(){
+  const w=state.walls;const tot=k=>w.reduce((a,x)=>a+k(x),0);
+  const vol=tot(x=>x.g.L*x.g.t*x.g.H)/1e9, ties=tot(x=>x.lo.bolts.length), sh=tot(x=>x.lo.sheets.length*2), kg=tot(x=>x.r.kg), fer=tot(x=>x.ferr||0);
+  $("hud").innerHTML=`${SEG.length} wall segments · ${w.filter(x=>x.g.type==="CW1").length} CW1 / ${w.filter(x=>x.g.type==="CW2").length} CW2<br>Wall concrete ${vol.toFixed(1)} m³ · reo ≈ ${(kg/1000).toFixed(2)} t<br>${sh} sheet faces · ${ties} ties · ${fer} ferrules`;
+}
+$("legend").innerHTML=[["#b9bdb8","CW1 concrete"],["#a9b4bd","CW2 concrete"],["#c0392b","Vertical bars"],["#e67e22","Horizontal"],["#2e8b57","Starters"],["#8e44ad","U-bars / trimmers"],["#222","Ties"],["#d4a017","Ferrules"],["#4a6278","Gutter + PFC zone"]].map(([c,l])=>`<span><i class="sw" style="background:${c}"></i>${l}</span>`).join("");
+
+// views
+function setView(v){
+  const T=(x,y,h)=>W(x,y,h);
+  const V={iso:[T(18110,5790,800),T(-4000,-19000,17000)],plan:[T(18110,5790,0),T(18110,5789,52000)],
+    south:[T(18110,0,1300),T(18110,-26000,3500)],entry:[T(17310,0,1500),T(16400,-6200,2200)],
+    bay:[T(17310,11000,1400),T(13500,19500,3800)],east:[T(35600,5790,1400),T(45500,-3500,6500)],chim:[T(2235,2000,2600),T(-4200,-5200,4200)]}[v];
+  if(!V) return; controls.target.copy(V[0]); camera.position.copy(V[1]); controls.update(); draw();
+  for(const b of document.querySelectorAll("#views [data-v]")) b.classList.toggle("on",b.dataset.v===v);
+}
+$("views").addEventListener("click",e=>{const v=e.target.dataset&&e.target.dataset.v;if(v)setView(v);});
+$("cut").addEventListener("click",()=>{cutOn=!cutOn;$("cut").textContent="Section cut: "+(cutOn?"on":"off");$("cut").classList.toggle("on",cutOn);clip.constant=(5790-1000)*S;rebuild();});
+
+function resize(){const r=canvas.parentElement.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/Math.max(1,r.height);camera.updateProjectionMatrix();draw();}
+let raf=0;function draw(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;renderer.setClearColor(new THREE.Color(cssv("--viewport")||"#dfe3e0"));renderer.render(scene,camera);});}
+controls.addEventListener("change",draw);
+(function loop(){requestAnimationFrame(loop);if(controls.update())draw();})();
+new ResizeObserver(resize).observe(canvas.parentElement);
+
+// ---------- 2D sheets ----------
+const f0=v=>Math.round(v).toLocaleString("en-AU");
+function planSVG(){
+  const p=state.p, ink=cssv("--ink"), mut=cssv("--muted"), c1=cssv("--cw1"), c2=cssv("--cw2");
+  const x0=-2500,x1=41000,y0=-3500,y1=16200,sc=1600/(x1-x0); const X=x=>((x-x0)*sc).toFixed(1), Y=y=>((y1-y)*sc).toFixed(1);
+  let s=`<svg viewBox="0 0 1600 ${((y1-y0)*sc).toFixed(0)}" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, sans-serif" role="img" aria-label="Floor plan with concrete walls">`;
+  for(const [n,x] of GX){s+=`<line x1="${X(x)}" y1="${Y(14400)}" x2="${X(x)}" y2="${Y(-2200)}" stroke="${mut}" stroke-width=".6" stroke-dasharray="8 4 2 4"/><circle cx="${X(x)}" cy="${Y(15000)}" r="11" fill="none" stroke="${mut}"/><text x="${X(x)}" y="${+Y(15000)+4}" font-size="11" text-anchor="middle" fill="${ink}">${n}</text>`;}
+  for(const [n,y] of GY){s+=`<line x1="${X(-1500)}" y1="${Y(y)}" x2="${X(39300)}" y2="${Y(y)}" stroke="${mut}" stroke-width=".6" stroke-dasharray="8 4 2 4"/><circle cx="${X(40100)}" cy="${Y(y)}" r="11" fill="none" stroke="${mut}"/><text x="${X(40100)}" y="${+Y(y)+4}" font-size="11" text-anchor="middle" fill="${ink}">${n}</text>`;}
+  const uc={t:"#a07a35",w:mut,i:mut,g:"#3e8f5a",d:"#3e8f5a",f:mut};
+  for(const k in UL){ if(k==="s")continue; for(const l of UL[k]) s+=`<line x1="${X(l[0])}" y1="${Y(l[1])}" x2="${X(l[2])}" y2="${Y(l[3])}" stroke="${uc[k]||mut}" stroke-width="${k==="w"?.9:.5}" opacity=".8"/>`; }
+  for(const w of state.walls){const sg=w.s,c=w.g.type==="CW1"?c1:c2;
+    s+=`<rect x="${X(sg.x0)}" y="${Y(sg.y1)}" width="${((sg.x1-sg.x0)*sc).toFixed(1)}" height="${((sg.y1-sg.y0)*sc).toFixed(1)}" fill="${c}" stroke="${ink}" stroke-width=".4"/>`;}
+  // tags (placed outside)
+  const tag={N1:[0,700],N2:[0,700],N3:[0,700],N4:[-700,0],N5:[700,0],S1:[0,-700],S2:[0,-700],S3:[-700,0],S4:[700,0],E1:[900,0],E2:[0,700],E3:[0,-700],E4:[-700,0],E5:[-750,-450],E6:[-700,0],E7:[-750,450],T1:[0,-600],T2:[-700,0],T3:[0,600],T4:[700,0],P1:[-700,0]};
+  for(const w of state.walls){const sg=w.s,d=tag[sg.id]||[0,0];const cx=(sg.x0+sg.x1)/2+d[0],cy=(sg.y0+sg.y1)/2+d[1];const c=w.g.type==="CW1"?c1:c2;
+    s+=`<text x="${X(cx)}" y="${+Y(cy)+4}" font-size="11" font-weight="600" text-anchor="middle" fill="${c}">${sg.id}</text>`;}
+  // dims of the groups
+  const dim=(a,b,y,txt)=>`<line x1="${X(a)}" y1="${Y(y)}" x2="${X(b)}" y2="${Y(y)}" stroke="${ink}" stroke-width=".6"/><line x1="${X(a)}" y1="${+Y(y)-5}" x2="${X(a)}" y2="${+Y(y)+5}" stroke="${ink}"/><line x1="${X(b)}" y1="${+Y(y)-5}" x2="${X(b)}" y2="${+Y(y)+5}" stroke="${ink}"/><text x="${(+X(a)+ +X(b))/2}" y="${+Y(y)-4}" font-size="10" text-anchor="middle" fill="${ink}" font-family="IBM Plex Mono, monospace">${txt}</text>`;
+  s+=dim(14760,19860,-1500,"5100 entry (S1 2250 · G09 600 · S2 2250)")+dim(14760,19860,13000,"5100 golf-sim bay (G04/G05 slots 350)")+dim(35020,36220,-1500,"1200")+dim(1290,3180,-1300,"1890 chimney");
+  s+=`<text x="${X(16300)}" y="${Y(-2700)}" font-size="12" fill="${mut}" letter-spacing="3">GRASSCELL DRIVEWAY</text>`;
+  s+=`<text x="${X(-2300)}" y="${Y(-3200)}" font-size="11" fill="${mut}">N ↑ (plan north up as drawn on A101) · walls 200 thick as drawn · FFL +28250</text>`;
+  s+=`<rect x="${X(26000)}" y="${Y(-2400)}" width="12" height="12" fill="${c1}"/><text x="${+X(26000)+18}" y="${+Y(-2400)+10}" font-size="11" fill="${ink}">CW1</text><rect x="${X(28500)}" y="${Y(-2400)}" width="12" height="12" fill="${c2}"/><text x="${+X(28500)+18}" y="${+Y(-2400)+10}" font-size="11" fill="${ink}">CW2</text>`;
+  $("planSvg").innerHTML=s+"</svg>";
+}
+let curWall="S1";
+function tieSVG(){
+  const w=state.walls.find(x=>x.s.id===curWall)||state.walls[0]; const {g,lo,s}=w, p=state.p, ink=cssv("--ink"), mut=cssv("--muted");
+  const Wd=1000, m=70, sc=Math.min((Wd-2*m)/g.L, 420/g.H); const Hd=g.H*sc+2*m+40;
+  const X=u=>(m+u*sc).toFixed(1), Y=v=>(m+(g.H-v)*sc).toFixed(1);
+  let t=`<svg viewBox="0 0 ${Wd} ${Hd.toFixed(0)}" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, sans-serif" role="img" aria-label="Tie layout ${s.id}"><defs><pattern id="hx" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="${mut}" stroke-width=".7" opacity=".6"/></pattern></defs>`;
+  t+=`<rect x="${X(0)}" y="${Y(g.H)}" width="${(g.L*sc).toFixed(1)}" height="${(g.H*sc).toFixed(1)}" fill="#c9a25c" fill-opacity=".25" stroke="${ink}" stroke-width="1.2"/>`;
+  for(const sh of lo.sheets){t+=`<rect x="${X(sh.u0)}" y="${Y(sh.v1)}" width="${((sh.u1-sh.u0)*sc).toFixed(1)}" height="${((sh.v1-sh.v0)*sc).toFixed(1)}" fill="${sh.cut?"url(#hx)":"none"}" stroke="#8a6a2c" stroke-width=".8"/>`;}
+  for(const b of lo.bolts) t+=`<circle cx="${X(b.u)}" cy="${Y(b.v)}" r="3.2" fill="${ink}"/>`;
+  if(s.eave) for(const rr of p.frows){const n=Math.floor((g.L-300)/p.fcrs);for(let i=0;i<=n;i++){const u=150+i*(g.L-300)/Math.max(1,n);t+=`<rect x="${+X(u)-3}" y="${+Y(g.H-rr)-3}" width="6" height="6" fill="#d4a017" stroke="${ink}" stroke-width=".5"/>`;}}
+  const ffl=-p.base; t+=`<line x1="${+X(0)-20}" y1="${Y(ffl)}" x2="${+X(g.L)+20}" y2="${Y(ffl)}" stroke="${mut}" stroke-dasharray="5 3"/><text x="${+X(g.L)+24}" y="${+Y(ffl)+4}" font-size="10" fill="${mut}">FFL</text>`;
+  t+=`<text x="${X(g.L/2)}" y="${+Y(0)+20}" font-size="11" text-anchor="middle" fill="${ink}" font-family="IBM Plex Mono, monospace">${f0(g.L)}</text><text x="${+X(0)-10}" y="${Y(g.H/2)}" font-size="11" text-anchor="end" fill="${ink}" font-family="IBM Plex Mono, monospace">${f0(g.H)}</text>`;
+  t+=`<text x="${m}" y="${m-30}" font-size="14" font-weight="600" fill="${ink}">${s.id} · ${g.type} · ${GRP[s.grp]} · viewed from ${s.face} face</text>`;
+  t+=`<text x="${m}" y="${m-12}" font-size="11.5" fill="${mut}">${lo.sheets.length} sheets per face (${lo.sheets.filter(x=>x.cut).length} cut) · ${lo.bolts.length} through-ties · ${lo.dropped} ties dropped at ends/top${s.eave?" · ferrules ■ at "+p.fcrs+" crs":""}</text>`;
+  $("tieSvg").innerHTML=t+"</svg>";
+  for(const b of document.querySelectorAll("#wlist .btn")) b.classList.toggle("on",b.dataset.w===curWall);
+}
+$("wlist").innerHTML=SEG.map(s=>`<button class="btn" data-w="${s.id}">${s.id}</button>`).join("");
+$("wlist").addEventListener("click",e=>{if(e.target.dataset.w){curWall=e.target.dataset.w;tieSVG();}});
+function qty(){
+  const p=state.p; let rows="",T={L:0,a:0,v:0,fv:0,sh:0,ti:0,kg:0,fe:0};
+  let lastG="";
+  for(const w of state.walls){const {s,g,lo,r}=w; const a=g.L*g.H*2/1e6, v=g.L*g.t*g.H/1e9, fv=g.L*p.fw*p.fd/1e9;
+    if(s.grp!==lastG){rows+=`<tr><td colspan="11" style="font-weight:600;padding-top:12px">${GRP[s.grp]}</td></tr>`;lastG=s.grp;}
+    rows+=`<tr><td>${s.id}</td><td>${g.type}</td><td>${s.face}${s.eave?" · eave":""}</td><td class="n">${f0(g.L)}</td><td class="n">${f0(g.t)}</td><td class="n">${f0(g.H)}</td><td class="n">${a.toFixed(1)}</td><td class="n">${v.toFixed(2)}</td><td class="n">${fv.toFixed(2)}</td><td class="n">${lo.sheets.length*2}</td><td class="n">${lo.bolts.length}</td><td class="n">${w.ferr||0}</td><td class="n">${r.kg.toFixed(0)}</td></tr>`;
+    T.L+=g.L;T.a+=a;T.v+=v;T.fv+=fv;T.sh+=lo.sheets.length*2;T.ti+=lo.bolts.length;T.kg+=r.kg;T.fe+=w.ferr||0;}
+  rows+=`<tr class="tot"><td colspan="3">Total (${SEG.length} segments)</td><td class="n">${f0(T.L)}</td><td></td><td></td><td class="n">${T.a.toFixed(1)}</td><td class="n">${T.v.toFixed(2)}</td><td class="n">${T.fv.toFixed(2)}</td><td class="n">${T.sh}</td><td class="n">${T.ti}</td><td class="n">${T.fe}</td><td class="n">${T.kg.toFixed(0)}</td></tr>`;
+  // reo breakdown by type
+  const br={};for(const w of state.walls)for(const k in w.r.lines){const key=w.g.type+" · "+k;br[key]=(br[key]||0)+w.r.lines[k];}
+  const brr=Object.keys(br).sort().map(k=>`<tr><td>${k}</td><td class="n">${br[k].toFixed(0)}</td></tr>`).join("");
+  $("qtyTbl").innerHTML=`<table><thead><tr><th>Wall</th><th>Type</th><th>Face</th><th class="n">Length</th><th class="n">t</th><th class="n">Formed H</th><th class="n">Formply m²</th><th class="n">Wall m³</th><th class="n">Footing m³</th><th class="n">Sheet faces</th><th class="n">Ties</th><th class="n">Ferrules</th><th class="n">Reo kg</th></tr></thead><tbody>${rows}</tbody></table>
+  <h3 style="margin-top:16px">Reinforcement breakdown (kg)</h3><table style="max-width:620px"><tbody>${brr}</tbody></table>`;
+}
+function src(){
+  const R=[
+   ["Wall positions & thickness","21 segments = every A-WALL-PATT solid hatch 150–200 thick on A101; 200 thick as drawn","SDM A101.dwg (Latest Shed Plans email, 28/09/26)",'<span class="flag c">From drawing</span>'],
+   ["Wall heights","Top RL 30950 = FFL +2700 (eave level) for all walls; base RL 28050 (−200)","A201 north/south elevations: CONC-01 walls RL 28050–30950; A200 east elevation full-width CONC-01 to eave",'<span class="flag c">From drawing</span>'],
+   ["Terrace chimney","1890 × 600 hollow box at grid 2 rising to RL 34180 (FFL +5930), through the roof","A200 west & east elevations, A201 south elevation (CONC-01 box above roof)",'<span class="flag c">From drawing</span> purpose (fireplace / flue) not labelled'],
+   ["Glazing slots","Golf-sim bay north wall: G04 and G05 350 slots; entry south wall: G09 600 opening","A101 glazing tags G04/G05/G09 sit in the hatch gaps",'<span class="flag c">From drawing</span> head detail not drawn'],
+   ["Wall types","East end (grids 10–11) = CW1; golf-sim bay, entry, chimney, pier = CW2","SIA S50 bracing plan labels as read earlier; switchable at left",'<span class="flag a">Check</span> confirm each location against S50'],
+   ["CW1 set-up","190 wall; N12-300 EF vertical; N12-200 EF horizontal; N12-200 starters EF lap 600, cog 300; N16 U-bars at ends","SIA S50/S64 Tender Issue B",'<span class="flag c">SIA</span>'],
+   ["CW2 set-up","190 wall; N12-200 central vertical; N16-200 central horizontal; N12-200 central starters lap 600, cog 300","SIA S50/S64 Tender Issue B",'<span class="flag c">SIA</span>'],
+   ["Thickness conflict","Architect draws 200; SIA specifies 190. Model uses 200 for set-out","A101 vs SIA S50",'<span class="flag w">Resolve</span> before formwork order'],
+   ["Strip footings","600 × 500 under every wall (adjustable)","Carried from the single-wall model; Morgan is redesigning piles/footings",'<span class="flag w">Assumed</span> replace with Morgan design'],
+   ["Formply & ties","2700 × 1200 formply, 6 ties per sheet, brick stagger 1350","Your instruction",'<span class="flag c">Instruction</span>'],
+   ["Edge detail","3 mm pencil round all arrises","Your instruction — conflicts with SIA FW14 (25 fillet UNO)",'<span class="flag w">Resolve</span> SIA to accept'],
+   ["Concealed gutter & fascia","Eave walls only (N1–N3, S1–S2, E2, E3): nominal 200 × 200 gutter zone, 300 PFC fascia, cast-in ferrules 600 crs in 2 rows","Roof model review Rev D (concept); your instruction",'<span class="flag a">Concept</span> SIA to confirm'],
+   ["Lettering","Montserrat Light (option 5), raised from the face; ARDEN on S1, address on S2 (option 3), or panel (1) / uplit (2)","Your font sheet and instructions",'<span class="flag a">Design</span> confirm size, depth, address wording'],
+   ["Front gate & boundary walls","Not modelled. No boundary walls, gate or gooseneck track appear on A101 — the plan says “driveway and surrounding gardens as per landscaping”","A101 notes",'<span class="flag w">Missing</span> need landscape / site plan'],
+   ["Short returns","T4 (400) and P1 (200 pier) get no through-ties at 150 edge distance; form them with the adjoining walls / column clamps","Model tie rule",'<span class="flag a">Note</span>'],
+   ["Timber walls","Thin brown lines on the plan are the 10 mm wall-lining hatches on A101 (timber-framed walls), shown for context only","A101 A-WALL-PATT thin hatches",'<span class="flag c">From drawing</span>'],
+   ["Pier P1","200 × 200 pier at grid 2 / B; height not shown, modelled at eave","A101 hatch",'<span class="flag a">Check</span>']
+  ];
+  $("srcTbl").innerHTML=`<table><thead><tr><th>Item</th><th>What the model uses</th><th>Source</th><th>Status</th></tr></thead><tbody>${R.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+document.querySelector(".tabs").addEventListener("click",e=>{const t=e.target.dataset&&e.target.dataset.tab;if(!t)return;for(const b of document.querySelectorAll(".tabs .btn"))b.classList.toggle("on",b.dataset.tab===t);for(const k of ["plan","ties","qty","src"])$("tab-"+k).hidden=k!==t;});
+
+function sheets(){planSVG();tieSVG();qty();src();}
+function rebuild(){build();sheets();}
+for(const el of document.querySelectorAll(".rail input:not([data-l]),.rail select")) el.addEventListener("change",rebuild);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{sheets();draw();});
+(document.fonts&&document.fonts.load?document.fonts.load('300 60px Montserrat'):Promise.resolve()).catch(()=>{}).then(()=>{rebuild();resize();setView("iso");});
+</script>
