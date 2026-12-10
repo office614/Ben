@@ -82,7 +82,7 @@ p.note{color:var(--muted);font-size:12.5px;margin:8px 0 0;max-width:95ch}
   </div>
   <div class="tb">
     <span>Project</span><b>572 Tallebudgera Creek Rd</b>
-    <span>Plans</span><b>SDM A101–A300 · 07/10/26 PDF</b>
+    <span>Plans</span><b>SDM A101–A300 · 07/10/26 (checked vs 15/10/26)</b>
     <span>Walls</span><b>SIA 15579 Issue C · 12/11/26</b>
     <span>Footings</span><b>NGS G004258 Rev A · 26/11/26</b>
     <span>Status</span><b style="color:var(--accent)">Tender model · not for construction</b>
@@ -558,6 +558,7 @@ function qty(){
 function src(){
   const R=[
    ["Wall positions","24 segments = every 200-thick concrete hatch on the SDM A101 GA Ground Floor Plan, read from the PDF vectors (1:50 at A1)","SDM set “261007_26_02 Talle Shed Alternate Sash Trial” (07/10/26), sheet A101",'<span class="flag c">From drawing</span> confirm this is the current architectural set'],
+   ["Later SDM set checked","SDM “261015_26_02 TalleShed Alternate Mezz Updates” (15/10/26) overlaid on 07/10/26: concrete wall hatches identical on A101; 2700 wall height unchanged on A300. Changes are internal only: mezzanine moved to the middle over golf sim / spiral stair, new services/garden store partition, golf-sim wall shifted, east high windows re-spaced at 3500. Site and materials sheets A006–A008 unchanged","SDM 15/10/26 A101, A102, A200, A201, A300",'<span class="flag c">No wall change</span> grey timber underlay is still the 07/10/26 internal layout'],
    ["Orientation","Plan-up = EAST (golf-sim side), plan-down = WEST (garage doors / driveway), left = NORTH (terrace), right = SOUTH","SDM A200 north/south gables and A201 east/west long elevations",'<span class="flag c">From drawing</span> the previous model mislabelled these'],
    ["Wall heights","Top FFL +2700 (RL 30950); chimney FFL +5930 (RL 34180) through the roof; base −200 (underside of 200 slab)","SDM A200/A300 (2700 dim, FFL 28250); NGS SOG-02 200 thick",'<span class="flag c">From drawing</span>'],
    ["Wall types","South end wall + corner boxes = CW1; east bay, west bay, north-end box, chimney = CW2","SIA S50 Wall and Bracing Plan, Issue C (12/11/26)",'<span class="flag c">SIA C</span>'],
